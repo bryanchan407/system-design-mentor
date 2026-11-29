@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UI Preview (mock API)</title>
+  <link rel="stylesheet" href="../sysdesign/desktop/ui/styles.css">
+</head>
+<body>
+  <!-- ============ Setup / settings ============ -->
+  <div id="setup" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+    <form id="setup-form" class="setup-card" autocomplete="off">
+      <div class="brand-lg"><span class="mark" aria-hidden="true"></span>System Design Mentor</div>
+      <h1 id="setup-title">Set up</h1>
+      <p class="muted">Learn system design by building your own app. Your key and your work stay on this computer.</p>
+
+      <label class="field">
+        <span>Gemini API key</span>
+        <input id="f-key" type="password" placeholder="Paste your key" spellcheck="false">
+        <small id="f-key-hint" class="muted">Get one at <a href="https://aistudio.google.com/apikey" data-external>aistudio.google.com/apikey</a>. It's saved to the harness's .env file.</small>
+      </label>
+
+      <label class="field">
+        <span>Model</span>
+        <input id="f-model" list="models" spellcheck="false">
+        <datalist id="models">
+          <option value="gemini-4-carbon">
+          <option value="gemini-4-hydrogen">
+          <option value="gemini-4-argon">
+          <option value="gemini-3.8-flash">
+        </datalist>
+      </label>
+
+      <label class="field">
+        <span>Project folder</span>
+        <div class="row">
+          <input id="f-project" spellcheck="false">
+          <button type="button" id="f-browse" class="btn">Browse…</button>
+        </div>
+        <small class="muted">Where your app's code, decision records and sysdesign.toml live.</small>
+      </label>
+
+      <details class="field">
+        <summary class="muted">Advanced</summary>
+        <label class="field"><span>Grader model (optional)</span>
+          <input id="f-grader" placeholder="Same as the mentor model" spellcheck="false"></label>
+      </details>
+
+      <div id="setup-error" class="error hidden" role="alert"></div>
+      <div class="row end">
+        <button type="button" id="setup-cancel" class="btn ghost hidden">Cancel</button>
+        <button type="submit" id="setup-save" class="btn primary">Start</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ============ Approval modal ============ -->
+  <div id="approval" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="approval-title">
+    <div class="modal">
+      <h2 id="approval-title">Run this command?</h2>
+      <p class="muted">Your mentor wants to run a shell command in your project folder.</p>
+      <pre id="approval-cmd" class="cmd"></pre>
+      <div class="row end">
+        <button id="approval-deny" class="btn ghost">Deny</button>
+        <button id="approval-allow" class="btn primary">Allow</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ App ============ -->
+  <div id="app" class="hidden">
+    <header class="topbar">
+      <div class="brand"><span class="mark" aria-hidden="true"></span>System Design Mentor</div>
+      <div id="app-name" class="app-name"></div>
+      <div class="spacer"></div>
+      <div id="usage" class="chip" title="Tokens used this session"></div>
+      <div id="model-chip" class="chip"></div>
+      <button id="btn-settings" class="icon-btn" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.7 1.7 1l.4 2.5h4l.4-2.5c.6-.3 1.2-.6 1.7-1l2.4 1 2-3.4-2-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg>
+      </button>
+    </header>
+
+    <div class="layout">
+      <!-- Plan -->
+      <aside class="sidebar" aria-label="Plan">
+        <div id="app-card" class="app-card"></div>
+        <div class="section-title">Plan</div>
+        <ol id="agenda" class="agenda"></ol>
+        <div class="sidebar-foot">
+          <button class="link" data-open="project">Open project folder</button>
+          <button class="link" data-open="config">Open sysdesign.toml</button>
+        </div>
+      </aside>
+
+      <!-- Conversation -->
+      <main class="center">
+        <div id="transcript" class="transcript" aria-live="polite"></div>
+
+        <div id="dock" class="dock hidden" aria-label="Question"></div>
+
+        <div class="composer-wrap">
+          <div class="actions">
+            <button id="act-decision" class="btn sm">Decision record</button>
+            <button id="act-submit" class="btn sm">Submit decision</button>
+            <button id="act-check" class="btn sm">Run check</button>
+            <button id="act-hint" class="btn sm ghost">Hint</button>
+          </div>
+          <div class="composer">
+            <textarea id="input" rows="1" placeholder="Message your mentor…  (Enter to send, Shift+Enter for a new line)"></textarea>
+            <button id="send" class="btn primary">Send</button>
+            <button id="stop" class="btn danger hidden">Stop</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- Drawer -->
+      <aside id="drawer" class="drawer hidden" aria-label="Details">
+        <div class="drawer-head">
+          <div class="tabs" role="tablist">
+            <button role="tab" data-tab="decision" class="tab active">Decision record</button>
+            <button role="tab" data-tab="principle" class="tab">Principle</button>
+          </div>
+          <button id="drawer-close" class="icon-btn" aria-label="Close">✕</button>
+        </div>
+        <div id="tab-decision" class="tab-body">
+          <div class="row between">
+            <code id="decision-path" class="muted small"></code>
+            <span id="decision-saved" class="muted small"></span>
+          </div>
+          <textarea id="decision-editor" class="editor" spellcheck="true"></textarea>
+          <div class="row end">
+            <button class="btn ghost sm" data-open="decision">Open in editor</button>
+            <button id="decision-save" class="btn sm">Save  ⌘S</button>
+            <button id="decision-submit" class="btn primary sm">Save &amp; submit</button>
+          </div>
+        </div>
+        <div id="tab-principle" class="tab-body hidden"></div>
+      </aside>
+    </div>
+  </div>
+
+  <script src="ui_mock.js"></script>
+  <script src="../sysdesign/desktop/ui/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+# Worked example for the Snip URL shortener in server.py.
+# Run two instances sharing one database:
+#   python server.py 8000 snip.db   and   python server.py 8001 snip.db
+
+[service]
+instances = ["http://localhost:8000", "http://localhost:8001"]
+health = "/healthz"
+client_header = "X-Client-Id"
+
+[slo]
+p99_ms = 100
+min_rps = 300
+max_error_rate = 0.01
+read_ratio = 0.95
+
+[[endpoints]]
+name = "shorten"
+method = "POST"
+path = "/shorten"
+body = '{"url": "https://example.com/{rand}"}'
+kind = "write"
+expect = [201]
+id_field = "code"
+rate_limited = true
+
+[[endpoints]]
+name = "redirect"
+method = "GET"
+path = "/{id}"
+kind = "read"
+expect = [301, 302]
+
+[[endpoints]]
+name = "stats"
+method = "GET"
+path = "/stats/{id}"
+kind = "read"
+expect = [200]
+
+[tests]
+command = "python3 -c \"print('example tests pass')\""
